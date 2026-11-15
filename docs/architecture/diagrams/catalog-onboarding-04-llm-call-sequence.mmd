@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant E as engine
+    participant R as llm/runner
+    participant S as llm/schema
+    participant C as LLMClient
+    E->>R: classify(listing, candidates)
+    R->>S: build model, category_id is a Literal of candidate ids
+    S-->>R: Pydantic model + JSON schema
+    loop up to 1 + LLM_MAX_RETRIES attempts
+        R->>C: complete(system, user, json_schema)
+        C-->>R: raw text
+        alt valid JSON and passes the model
+            R-->>E: typed result + attempts
+        else invalid JSON or schema violation
+            R->>R: record attempt, append the error to the prompt
+        else transport failure
+            R->>R: record attempt, retry unchanged
+        end
+    end
+    R-->>E: None + attempts (when exhausted)
+    E->>E: map to blocking code: LLM_SCHEMA_INVALID,<br/>CLASSIFICATION_OUT_OF_SET or LLM_TRANSPORT_ERROR

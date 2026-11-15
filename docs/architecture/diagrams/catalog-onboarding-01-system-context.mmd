@@ -1,0 +1,21 @@
+flowchart LR
+    supplier["Supplier feeds<br/>(incoming_supplier_feeds)"]
+    taxo["Canonical taxonomy<br/>(canonical_categories)"]
+    rules["Rule files (YAML)<br/>abbreviations, tag map,<br/>global prohibited"]
+    operator["Catalog operator"]
+    llm["Claude API<br/>(or fake client in CI)"]
+
+    subgraph system["catalog_onboard"]
+        cli["Ingestion CLI<br/>ingest / revalidate"]
+        api["Inspection API<br/>read-only FastAPI"]
+        db[("SQLite<br/>draft_catalog, quarantine,<br/>pipeline_runs, processed_items")]
+        cli -->|"single writer"| db
+        db -->|"mode=ro"| api
+    end
+
+    supplier --> cli
+    taxo --> cli
+    rules --> cli
+    cli <-->|"structured output,<br/>at most 2 calls per item"| llm
+    operator -->|"runs batches"| cli
+    operator -->|"GET drafts, quarantine,<br/>trace, stats"| api
