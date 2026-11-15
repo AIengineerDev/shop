@@ -1,0 +1,48 @@
+flowchart TB
+    subgraph entry["Entry points"]
+        cli["cli.py<br/>ingest, revalidate"]
+        serve["scripts/serve.py<br/>uvicorn, 1..N workers"]
+    end
+
+    subgraph core["Pipeline (catalog_onboard/pipeline)"]
+        engine["engine.py<br/>orchestration, idempotency,<br/>error isolation, trail"]
+        clean["clean.py + extract.py<br/>normalize, parse attrs"]
+        cands["candidates.py<br/>BM25 shortlist, top K=8"]
+        runner["llm/runner.py<br/>call, parse, validate, retry"]
+        schema["llm/schema.py<br/>Pydantic models built<br/>from candidates and specs"]
+        reconcile["reconcile.py<br/>deterministic wins"]
+        validate["validate.py<br/>attribute checks"]
+        comply["comply.py<br/>prohibited, price,<br/>title, duplicate"]
+        route["route.py<br/>draft or quarantine"]
+    end
+
+    subgraph llmb["LLM boundary (llm/__init__.py: LLMClient protocol)"]
+        anth["anthropic_client.py"]
+        fake["fake.py<br/>deterministic, for CI"]
+    end
+
+    subgraph shared["Shared"]
+        taxonomy["taxonomy.py<br/>tree, leaf checks, specs,<br/>inherited prohibited, content hash"]
+        rulesm["rules/<br/>YAML + rules hash"]
+        models["models.py<br/>typed contracts"]
+        store["db/store.py<br/>all SQL lives here"]
+        obs["obs.py<br/>JSON logs with<br/>feed_item_id, run_id"]
+        config["config.py<br/>env and .env"]
+    end
+
+    subgraph apil["API (catalog_onboard/api)"]
+        routes["routes.py<br/>9 GET endpoints"]
+        app["app.py<br/>factory, access log,<br/>serialized RO connection"]
+    end
+
+    cli --> engine
+    engine --> clean --> cands --> runner
+    runner --> schema
+    runner --> anth
+    runner --> fake
+    engine --> reconcile --> validate --> comply --> route
+    engine --> store
+    engine --> taxonomy
+    engine --> rulesm
+    serve --> app --> routes --> store
+    routes --> taxonomy

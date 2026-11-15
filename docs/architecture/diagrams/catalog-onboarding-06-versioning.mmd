@@ -1,0 +1,7 @@
+flowchart LR
+    change["Rules or taxonomy change"] --> newv["New pipeline version"]
+    newv --> ingest["ingest<br/>full pipeline, fresh LLM calls"]
+    newv --> reval["revalidate<br/>stored candidates, 0 LLM calls"]
+    ingest --> sup["supersede outcome,<br/>keep old trail"]
+    reval --> sup
+    same["Same version, re-run"] --> noop["no-op: 0 new rows, exit 0"]

@@ -1,0 +1,28 @@
+flowchart TB
+    feed[("incoming_supplier_feeds")] --> skip{"processed at this<br/>pipeline version?"}
+    skip -->|"yes"| noop["skip (idempotent no-op)"]
+    skip -->|"no"| A1
+
+    subgraph phaseA["Phase A: worker threads (default 8), no DB access"]
+        A1["1 clean<br/>NormalizedListing"] --> A2["2 candidates<br/>BM25 top-K leaves"]
+        A2 --> A3["3a classify (LLM)<br/>Literal over shortlist"]
+        A3 --> A4{"required attrs<br/>still missing?"}
+        A4 -->|"yes"| A5["3b extract (LLM)<br/>schema from attribute spec"]
+    end
+
+    A4 -->|"no"| B1
+    A5 --> B1
+
+    subgraph phaseB["Phase B: main thread, input order, one transaction per item"]
+        B1["4 reconcile<br/>deterministic wins"] --> B2["5a validate<br/>attribute spec checks"]
+        B2 --> B3["5b comply<br/>prohibited, price, title, duplicate"]
+        B3 --> B4{"6 route<br/>any blocking code?"}
+        B4 -->|"no"| D[("draft_catalog")]
+        B4 -->|"yes"| Q[("quarantine")]
+        D --> T[("pipeline_runs trail<br/>+ processed_items")]
+        Q --> T
+    end
+
+    phaseA -.->|"exception in any stage"| ERR["rollback, then quarantine with<br/>PIPELINE_ERROR:stage"]
+    phaseB -.->|"exception in any stage"| ERR
+    ERR --> Q

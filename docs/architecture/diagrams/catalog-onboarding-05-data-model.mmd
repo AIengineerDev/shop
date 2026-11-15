@@ -1,0 +1,53 @@
+erDiagram
+    canonical_categories ||--o{ canonical_categories : "parent_id"
+    canonical_categories ||--o{ draft_catalog : "category_id (leaf only)"
+    canonical_categories ||--o{ quarantine : "proposed_category_id"
+    incoming_supplier_feeds ||--o| draft_catalog : "feed_item_id"
+    incoming_supplier_feeds ||--o| quarantine : "feed_item_id"
+    incoming_supplier_feeds ||--o{ pipeline_runs : "feed_item_id"
+    incoming_supplier_feeds ||--o{ processed_items : "feed_item_id"
+
+    canonical_categories {
+        text category_id PK
+        text parent_id FK
+        text required_attributes_json
+        text prohibited_keywords
+    }
+    incoming_supplier_feeds {
+        text feed_item_id PK
+        text supplier_id
+        text raw_title
+        text raw_bullets
+        text raw_tags
+        text raw_price
+    }
+    draft_catalog {
+        int listing_id PK
+        text feed_item_id UK
+        text category_id
+        text attributes_json
+        text fingerprint
+        text rules_version
+        text candidate_json
+    }
+    quarantine {
+        int quarantine_id PK
+        text feed_item_id UK
+        text proposed_category_id
+        text reason_codes_json
+        text rules_version
+        text candidate_json
+    }
+    pipeline_runs {
+        int id PK
+        text run_id
+        text feed_item_id
+        text stage
+        int seq
+        text llm_raw_json
+    }
+    processed_items {
+        text feed_item_id PK
+        text rules_version PK
+        text status
+    }
